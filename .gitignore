@@ -1,0 +1,14 @@
+# Local binary downloaded by setup.sh
+yt-dlp_linux
+.yt-dlp_linux.download.*
+
+# Downloaded media
+downloads/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors / OS
+.DS_Store
+.vscode/

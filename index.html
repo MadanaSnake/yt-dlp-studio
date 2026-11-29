@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<meta name='description' content='A local browser front-end for the bundled yt-dlp binary.'>
+<title>yt-dlp Studio</title>
+<style>
+:root {
+  --bg: var(--background, #0a0e13);
+  --panel: var(--card, #101720);
+  --panel-2: var(--secondary, #161f2b);
+  --fg: var(--foreground, #e8eef5);
+  --muted: var(--muted-foreground, #93a1b1);
+  --line: var(--border, #25303d);
+  --accent: var(--accent, #58a6ff);
+  --brand: #2da44e;
+  --brand-2: #3fb950;
+  --brand-soft: rgba(45, 164, 78, 0.12);
+  --brand-line: rgba(45, 164, 78, 0.32);
+  --danger: #f85149;
+  --radius: var(--radius, 14px);
+  --sans: var(--font-sans, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+  --mono: var(--font-mono, ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(820px 380px at 10% -10%, rgba(45, 164, 78, 0.15), transparent 62%),
+    radial-gradient(720px 360px at 94% -6%, rgba(88, 166, 255, 0.09), transparent 60%);
+  background-repeat: no-repeat;
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgba(45, 164, 78, 0.35); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+button, input, select { font: inherit; }
+code, pre { font-family: var(--mono); }
+h1, h2, p { margin: 0; }
+.wrap { width: min(1100px, 100%); margin: 0 auto; padding: 0 24px; }
+.hidden { display: none !important; }
+.dim { color: var(--muted); font-weight: 400; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+.top {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.top-inner { display: flex; align-items: center; gap: 16px; min-height: 62px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font-family: var(--mono); font-weight: 600; }
+.brand:hover { text-decoration: none; }
+.mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--brand); color: #fff; flex: none; }
+.mark svg { width: 17px; height: 17px; }
+.brand span { color: var(--muted); font-weight: 400; }
+.pills { display: flex; align-items: center; gap: 7px; margin-left: auto; flex-wrap: wrap; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.02em;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--muted);
+  padding: 5px 10px; white-space: nowrap;
+}
+.pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: none; }
+.pill.ok::before { background: var(--brand-2); box-shadow: 0 0 0 3px var(--brand-soft); }
+.pill.bad::before { background: var(--danger); }
+.pill.link::before { display: none; }
+
+.hero { padding: clamp(34px, 5vw, 50px) 0 24px; }
+.eyebrow { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.eyebrow::before { content: ''; width: 22px; height: 1px; background: var(--brand); }
+.hero h1 { margin-top: 14px; font-size: clamp(2rem, 4.8vw, 3.25rem); line-height: 1.04; letter-spacing: -0.04em; }
+.hero h1 em { font-style: normal; color: var(--brand-2); }
+.sub { color: var(--muted); max-width: 64ch; margin-top: 14px; font-size: 0.98rem; }
+.sub code { color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 0.82em; }
+
+.urlbar {
+  display: flex; gap: 6px; align-items: center;
+  margin-top: 22px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.urlbar:focus-within { border-color: var(--brand-line); box-shadow: 0 0 0 4px var(--brand-soft); }
+.urlbar input {
+  flex: 1; min-width: 0; height: 42px; padding: 0 10px;
+  border: 0; outline: 0; background: transparent; color: var(--fg);
+  font-family: var(--mono); font-size: 0.84rem;
+}
+.urlbar input::placeholder { color: var(--muted); opacity: 0.75; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 16px; border-radius: 9px;
+  border: 1px solid transparent; font-size: 0.88rem; font-weight: 600;
+  cursor: pointer; text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn.primary { background: var(--brand); color: #fff; }
+.btn.primary:hover { background: #34b95b; }
+.btn.primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.btn.ghost { background: var(--panel-2); border-color: var(--line); color: var(--fg); }
+.btn.ghost:hover { border-color: var(--brand-line); }
+.btn.small { min-height: 32px; padding: 0 11px; font-size: 0.76rem; border-radius: 7px; }
+.btn.wide { width: 100%; margin-top: 16px; min-height: 44px; }
+.btn svg { width: 16px; height: 16px; }
+
+.banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  margin: 10px 0; padding: 11px 14px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--muted); font-size: 0.84rem;
+}
+.banner strong { color: var(--fg); }
+.banner.warn { border-color: rgba(210, 153, 34, 0.45); background: rgba(210, 153, 34, 0.09); }
+.banner code { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 0.78rem; }
+.error {
+  margin: 10px 0; padding: 10px 12px; border-radius: 9px;
+  border: 1px solid rgba(248, 81, 73, 0.42); background: rgba(248, 81, 73, 0.09);
+  color: var(--danger); font-size: 0.84rem; line-height: 1.55; overflow-wrap: anywhere;
+}
+.hintbox {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 9px;
+  border: 1px solid rgba(210, 153, 34, 0.42); background: rgba(210, 153, 34, 0.08);
+  color: var(--muted); font-size: 0.79rem; line-height: 1.55;
+}
+.hintbox strong { color: var(--fg); }
+.hintbox code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; font-size: 0.74rem; }
+
+.studio { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr); gap: 16px; margin-top: 18px; align-items: start; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 20px; box-shadow: 0 22px 60px -46px rgba(0, 0, 0, 0.9);
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.kicker { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.state { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.state.ok { color: var(--brand-2); }
+.state.bad { color: var(--danger); }
+
+.empty {
+  min-height: 150px; display: grid; place-items: center; align-content: center; gap: 10px;
+  text-align: center; color: var(--muted); font-size: 0.84rem;
+  border: 1px dashed var(--line); border-radius: 10px; padding: 22px;
+}
+.empty svg { width: 30px; height: 30px; color: var(--muted); opacity: 0.7; }
+.empty p { max-width: 34ch; }
+.empty.small { min-height: 120px; border-style: solid; background: var(--bg); }
+
+.preview { display: flex; gap: 16px; align-items: flex-start; }
+.thumb {
+  width: 154px; aspect-ratio: 16 / 10; flex: none;
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel-2);
+}
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.preview-copy { min-width: 0; }
+.preview h2 { font-size: 1.02rem; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.meta { margin-top: 5px; color: var(--muted); font-size: 0.78rem; line-height: 1.5; }
+.badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.badge {
+  font-family: var(--mono); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.04em;
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; color: var(--muted);
+}
+.badge.hot { border-color: var(--brand-line); color: var(--brand-2); background: var(--brand-soft); }
+
+.options { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.opt-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; }
+.opt-label { font-size: 0.76rem; font-weight: 600; color: var(--muted); }
+.select {
+  width: 100%; height: 38px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--fg);
+  font-family: var(--mono); font-size: 0.78rem;
+}
+.select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.seg { display: inline-flex; gap: 3px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; width: max-content; }
+.seg-btn { border: 0; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 7px; font-size: 0.8rem; cursor: pointer; }
+.seg-btn.active { background: var(--brand); color: #fff; }
+.seg-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.check { display: flex; align-items: center; gap: 9px; font-size: 0.82rem; color: var(--muted); cursor: pointer; }
+.check input { width: 15px; height: 15px; accent-color: var(--brand); }
+.check.disabled { opacity: 0.45; cursor: not-allowed; }
+.hint { margin-top: 10px; font-size: 0.72rem; color: var(--muted); text-align: center; }
+.hint code { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+
+.job-line { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.job-line span:first-child { font-size: 0.9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.percent { font-family: var(--mono); font-size: 1.35rem; letter-spacing: -0.04em; }
+.bar { height: 9px; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); overflow: hidden; }
+.fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width 0.35s ease; }
+.bar.indeterminate .fill { width: 35% !important; animation: slide 1.15s ease-in-out infinite; }
+@keyframes slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.metrics > span { min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.metrics b { display: block; font-family: var(--mono); font-size: 0.74rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metrics small { display: block; margin-top: 2px; font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.actions { display: flex; gap: 8px; margin-top: 14px; }
+.result { margin-top: 16px; padding: 12px; border: 1px solid var(--brand-line); background: var(--brand-soft); border-radius: 10px; }
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+.result code { display: block; font-size: 0.72rem; line-height: 1.6; word-break: break-all; }
+.filelist { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.filelist a { font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy {
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+  border-radius: 6px; font-family: var(--mono); font-size: 0.64rem; padding: 3px 8px; cursor: pointer;
+}
+.copy:hover { color: var(--fg); border-color: var(--brand-line); }
+.console { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+.console summary { cursor: pointer; font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.console pre {
+  margin: 9px 0 0; padding: 10px; max-height: 210px; overflow: auto;
+  background: #080c11; border: 1px solid var(--line); border-radius: 8px;
+  color: #b9c7d6; font-size: 0.69rem; line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word;
+}
+
+.library { margin: 44px 0 16px; }
+.library-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.library h2 { margin-top: 2px; font-size: 1.35rem; letter-spacing: -0.02em; }
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 9px; }
+.file-grid > .empty { grid-column: 1 / -1; }
+.file-card { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 11px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--fg); }
+.file-card:hover { text-decoration: none; background: var(--panel-2); border-color: var(--brand-line); }
+.file-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--brand-line); background: var(--brand-soft); color: var(--brand-2); font-family: var(--mono); font-size: 0.56rem; text-transform: uppercase; }
+.file-icon.audio { border-color: rgba(88, 166, 255, 0.35); background: rgba(88, 166, 255, 0.1); color: var(--accent); }
+.file-text { min-width: 0; }
+.file-name { display: block; font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-meta { display: block; margin-top: 1px; font-family: var(--mono); font-size: 0.66rem; color: var(--muted); }
+
+footer { border-top: 1px solid var(--line); margin-top: 26px; padding: 20px 0 34px; }
+.foot { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 0.75rem; }
+.foot a { color: var(--muted); }
+.foot a:hover { color: var(--fg); }
+
+@media (max-width: 900px) {
+  .studio { grid-template-columns: 1fr; }
+  .hero { padding-top: 32px; }
+  .thumb { width: 130px; }
+}
+@media (max-width: 620px) {
+  .wrap { padding: 0 16px; }
+  .brand span { display: none; }
+  .pill#versionPill { display: none; }
+  .urlbar { flex-direction: column; align-items: stretch; }
+  .urlbar input { height: 40px; }
+  .urlbar .btn { width: 100%; }
+  .preview { flex-direction: column; }
+  .thumb { width: 100%; aspect-ratio: 16 / 9; }
+  .opt-row { grid-template-columns: 1fr; gap: 6px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library-head { align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .bar.indeterminate .fill { animation: none; width: 100% !important; opacity: 0.5; }
+  .btn, .fill { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class='top'>
+  <div class='wrap top-inner'>
+    <a class='brand' href='/' aria-label='yt-dlp Studio home'>
+      <span class='mark' aria-hidden='true'>
+        <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3v12'/><path d='m7 10 5 5 5-5'/><path d='M5 21h14'/></svg>
+      </span>
+      yt-dlp <span>studio</span>
+    </a>
+    <div class='pills'>
+      <span class='pill' id='serverPill'>connecting</span>
+      <span class='pill' id='versionPill'>yt-dlp —</span>
+    </div>
+  </div>
+</header>
+
+<main class='wrap'>
+  <section class='hero'>
+    <p class='eyebrow'>Local front-end · nothing leaves your machine</p>
+    <h1>Paste a link.<br><em>Keep the file.</em></h1>
+    <p class='sub'>The browser is the interface. The bundled <code>yt-dlp_linux</code> does the real work: resolving the page, picking streams, downloading, merging, and writing the finished file into <code>downloads/</code>.</p>
+  </section>
+
+  <div class='banner hidden' id='offlineBanner'>
+    <span><strong>Server not reachable.</strong> Start it from this folder with <code>python3 server.py</code>, then open <code>http://127.0.0.1:8765</code> instead of opening this file directly.</span>
+  </div>
+  <div class='banner warn hidden' id='ffmpegBanner'>
+    <span><strong>ffmpeg is missing.</strong> Merging separate video and audio tracks, audio extraction, and subtitle embedding are unavailable. Install ffmpeg and restart the server.</span>
+  </div>
+
+  <form class='urlbar' id='analyzeForm' novalidate>
+    <input id='url' type='url' placeholder='https://www.youtube.com/watch?v=…' aria-label='Video or playlist URL' spellcheck='false' autocomplete='off'>
+    <button class='btn primary' id='analyzeBtn' type='submit'>
+      <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.5-3.5'/></svg>
+      <span>Analyze</span>
+    </button>
+  </form>
+  <p class='error hidden' id='formError' role='alert'></p>
+  <div class='hintbox hidden' id='formHint' role='status'></div>
+
+  <div class='studio'>
+    <section class='panel' aria-labelledby='sourceHeading'>
+      <div class='panel-head'>
+        <span class='kicker' id='sourceHeading'>Source</span>
+        <span class='state' id='sourceState'>no link yet</span>
+      </div>
+
+      <div class='empty' id='previewEmpty'>
+        <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='16' rx='3'/><path d='m10 9 5 3-5 3Z'/></svg>
+        <p>Analyze a link to see its title, thumbnail, and available resolutions.</p>
+      </div>
+
+      <div class='preview hidden' id='preview'>
+        <div class='thumb hidden' id='thumbWrap'><img id='thumb' alt='' referrerpolicy='no-referrer'></div>
+        <div class='preview-copy'>
+          <h2 id='mediaTitle'>—</h2>
+          <p class='meta' id='mediaMeta'></p>
+          <div class='badges' id='badges'></div>
+        </div>
+      </div>
+
+      <div class='options'>
+        <div class='opt-row'>
+          <span class='opt-label'>Mode</span>
+          <div class='seg' role='group' aria-label='Download mode'>
+            <button class='seg-btn active' type='button' data-mode='video'>Video</button>
+            <button class='seg-btn' type='button' data-mode='audio'>Audio</button>
+          </div>
+        </div>
+        <div class='opt-row' id='qualityRow'>
+          <label class='opt-label' for='quality'>Quality</label>
+          <select class='select' id='quality'>
+            <option value=''>Best available</option>
+          </select>
+        </div>
+        <div class='opt-row hidden' id='customRow'>
+          <label class='opt-label' for='customHeight'>Height</label>
+          <input class='select' id='customHeight' type='number' min='144' max='4320' step='1' value='1440' inputmode='numeric' aria-label='Custom video height in pixels'>
+        </div>
+        <div class='opt-row hidden' id='formatRow'>
+          <label class='opt-label' for='audioFormat'>Format</label>
+          <select class='select' id='audioFormat'>
+            <option value='mp3'>MP3</option>
+            <option value='m4a'>M4A</option>
+            <option value='opus'>Opus</option>
+            <option value='flac'>FLAC</option>
+            <option value='wav'>WAV</option>
+            <option value='best'>Keep original</option>
+          </select>
+        </div>
+        <label class='check' id='subsWrap'>
+          <input type='checkbox' id='subs'>
+          <span>Embed English subtitles <span class='dim'>(ffmpeg)</span></span>
+        </label>
+        <label class='check'>
+          <input type='checkbox' id='playlist'>
+          <span>Treat as a playlist</span>
+        </label>
+      </div>
+
+      <button class='btn primary wide' id='downloadBtn' type='button' disabled>Download</button>
+      <p class='hint'>Runs locally · files land in <code>downloads/</code></p>
+    </section>
+
+    <section class='panel' aria-labelledby='activityHeading'>
+      <div class='panel-head'>
+        <span class='kicker' id='activityHeading'>Activity</span>
+        <span class='state' id='jobState'>idle</span>
+      </div>
+
+      <div class='empty small' id='idleState'>
+        <p>Progress and yt-dlp output will appear here once a download starts.</p>
+      </div>
+
+      <div class='hidden' id='jobView'>
+        <div class='job-line'>
+          <span id='jobTitle'>Preparing…</span>
+          <span class='percent' id='jobPercent'>0%</span>
+        </div>
+        <div class='bar' id='barWrap'><div class='fill' id='bar'></div></div>
+        <div class='metrics'>
+          <span><b id='jobSpeed'>—</b><small>speed</small></span>
+          <span><b id='jobEta'>—</b><small>eta</small></span>
+          <span><b id='jobSize'>—</b><small>size</small></span>
+          <span><b id='jobStage'>queued</b><small>stage</small></span>
+        </div>
+        <p class='error hidden' id='jobError' role='alert'></p>
+        <div class='hintbox hidden' id='jobHint' role='status'></div>
+        <div class='actions'>
+          <button class='btn ghost small' id='cancelBtn' type='button'>Cancel</button>
+          <a class='btn ghost small hidden' id='openBtn' target='_blank' rel='noopener noreferrer'>Open file</a>
+        </div>
+        <div class='result hidden' id='result'>
+          <div class='result-head'>
+            <span class='kicker'>Saved</span>
+            <button class='copy' id='copyPath' type='button'>Copy path</button>
+          </div>
+          <code id='filePath'></code>
+          <div class='filelist' id='fileList'></div>
+        </div>
+        <details class='console' open>
+          <summary>yt-dlp output</summary>
+          <pre id='log'></pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <section class='library' aria-labelledby='libraryHeading'>
+    <div class='library-head'>
+      <div>
+        <p class='kicker'>Library</p>
+        <h2 id='libraryHeading'>Recent files</h2>
+      </div>
+      <button class='btn ghost small' id='refreshFiles' type='button'>Refresh</button>
+    </div>
+    <div class='file-grid' id='fileGrid'>
+      <p class='empty'>Nothing downloaded yet.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class='wrap foot'>
+    <span>yt-dlp Studio · local only · files stay on this machine</span>
+    <span><a href='https://github.com/yt-dlp/yt-dlp' target='_blank' rel='noopener noreferrer'>yt-dlp source</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = { info: null, mode: 'video', jobId: null, timer: null, offline: false, ffmpeg: true, lastFile: '', pollFails: 0 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var urlEl = $('url');
+  var analyzeForm = $('analyzeForm');
+  var analyzeBtn = $('analyzeBtn');
+  var downloadBtn = $('downloadBtn');
+  var qualityEl = $('quality');
+  var audioFormatEl = $('audioFormat');
+  var subsEl = $('subs');
+  var subsWrap = $('subsWrap');
+  var playlistEl = $('playlist');
+  var qualityRow = $('qualityRow');
+  var customRow = $('customRow');
+  var customHeight = $('customHeight');
+  var formatRow = $('formatRow');
+  var previewEl = $('preview');
+  var previewEmpty = $('previewEmpty');
+  var thumbWrap = $('thumbWrap');
+  var thumbEl = $('thumb');
+  var mediaTitle = $('mediaTitle');
+  var mediaMeta = $('mediaMeta');
+  var badgesEl = $('badges');
+  var sourceState = $('sourceState');
+  var formError = $('formError');
+  var formHint = $('formHint');
+  var idleState = $('idleState');
+  var jobView = $('jobView');
+  var jobState = $('jobState');
+  var jobTitle = $('jobTitle');
+  var jobPercent = $('jobPercent');
+  var barWrap = $('barWrap');
+  var bar = $('bar');
+  var jobSpeed = $('jobSpeed');
+  var jobEta = $('jobEta');
+  var jobSize = $('jobSize');
+  var jobStage = $('jobStage');
+  var jobError = $('jobError');
+  var jobHint = $('jobHint');
+  var cancelBtn = $('cancelBtn');
+  var openBtn = $('openBtn');
+  var resultBox = $('result');
+  var filePath = $('filePath');
+  var fileList = $('fileList');
+  var copyPath = $('copyPath');
+  var logEl = $('log');
+  var fileGrid = $('fileGrid');
+  var refreshFiles = $('refreshFiles');
+  var serverPill = $('serverPill');
+  var versionPill = $('versionPill');
+  var offlineBanner = $('offlineBanner');
+  var ffmpegBanner = $('ffmpegBanner');
+
+  function api(path, options) {
+    var opts = options || {};
+    var init = { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json' } };
+    if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); }
+    return fetch(path, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (err) { data = {}; }
+        if (!res.ok) { throw new Error(data.error || ('Request failed (' + res.status + ')')); }
+        return data;
+      });
+    });
+  }
+
+  function show(el) { el.classList.remove('hidden'); }
+  function hide(el) { el.classList.add('hidden'); }
+  function networkNotice(message) {
+    var text = String(message || '');
+    if (!/Errno 101|Network is unreachable|Failed to establish a new connection|Unable to connect to proxy|ProxyError|Temporary failure in name resolution|Name or service not known|Connection refused|timed out|Timeout/i.test(text)) {
+      return '';
+    }
+    if (/proxy/i.test(text)) {
+      return 'The proxy refused the connection. Check the proxy address and port, or unset HTTPS_PROXY / HTTP_PROXY before starting the server.';
+    }
+    if (/name resolution|Name or service not known/i.test(text)) {
+      return 'DNS lookup failed. Check the hostname; if the site opens in a browser, try a trusted VPN or a different DNS resolver.';
+    }
+    return 'This is a connection failure, not a bad link. If the site opens in your browser but yt-dlp cannot reach it, your ISP or network may be blocking it. Try a trusted VPN, or route the server through a proxy: HTTPS_PROXY=http://host:port ./start.sh. If your network has broken IPv6, restart with ./start.sh --force-ipv4.';
+  }
+
+  function setHint(element, message) {
+    var notice = networkNotice(message);
+    if (!notice) { element.textContent = ''; hide(element); return; }
+    element.textContent = notice;
+    show(element);
+  }
+
+  function showError(message) { formError.textContent = message; show(formError); setHint(formHint, message); }
+  function clearError() { formError.textContent = ''; hide(formError); formHint.textContent = ''; hide(formHint); }
+  function showJobError(message) { jobError.textContent = message; show(jobError); setHint(jobHint, message); }
+  function clearJobError() { jobError.textContent = ''; hide(jobError); jobHint.textContent = ''; hide(jobHint); }
+
+  function bytes(value) {
+    var n = Number(value) || 0;
+    if (n <= 0) { return '—'; }
+    var units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n = n / 1024; i += 1; }
+    return n.toFixed(i === 0 || n >= 10 ? 0 : 1) + ' ' + units[i];
+  }
+
+  function duration(value) {
+    var total = Math.round(Number(value) || 0);
+    if (!total) { return ''; }
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    var pad = function (x) { return String(x).padStart(2, '0'); };
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(s);
+  }
+
+  function badge(text, hot) {
+    var el = document.createElement('span');
+    el.className = hot ? 'badge hot' : 'badge';
+    el.textContent = text;
+    return el;
+  }
+
+  function setSourceState(text, kind) {
+    sourceState.textContent = text;
+    sourceState.className = 'state' + (kind ? ' ' + kind : '');
+  }
+
+  function setJobState(text, kind) {
+    jobState.textContent = text;
+    jobState.className = 'state' + (kind ? ' ' + kind : '');
+  }
+
+  function setPill(el, text, kind) {
+    el.textContent = text;
+    el.className = 'pill' + (kind ? ' ' + kind : '');
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll('.seg-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
+    });
+    var audio = mode === 'audio';
+    qualityRow.classList.toggle('hidden', audio);
+    customRow.classList.toggle('hidden', audio || qualityEl.value !== 'custom');
+    formatRow.classList.toggle('hidden', !audio);
+    var blocked = audio || !state.ffmpeg;
+    subsEl.disabled = blocked;
+    subsWrap.classList.toggle('disabled', blocked);
+    if (audio) { subsEl.checked = false; }
+  }
+
+  function renderInfo(info) {
+    state.info = info;
+    hide(previewEmpty);
+    show(preview);
+    badgesEl.replaceChildren();
+
+    if (info.kind === 'playlist') {
+      hide(thumbWrap);
+      mediaTitle.textContent = info.title || 'Playlist';
+      var meta = [];
+      if (info.count) { meta.push(info.count + ' items'); }
+      if (info.uploader) { meta.push(info.uploader); }
+      mediaMeta.textContent = meta.join(' · ');
+      badgesEl.appendChild(badge('playlist', true));
+      if (info.count) { badgesEl.appendChild(badge(info.count + ' entries')); }
+      qualityEl.replaceChildren(new Option('Best available', ''), new Option('Custom height…', 'custom'));
+      syncCustom();
+      setSourceState('playlist ready', 'ok');
+    } else {
+      mediaTitle.textContent = info.title || 'Untitled';
+      var heights = (info.heights || []).filter(function (h) { return h >= 144 && h <= 4320; });
+      var parts = [];
+      if (info.uploader) { parts.push(info.uploader); }
+      if (info.duration) { parts.push(duration(info.duration)); }
+      if (info.extractor) { parts.push(info.extractor); }
+      mediaMeta.textContent = parts.join(' · ');
+      if (info.thumbnail) {
+        thumbEl.src = info.thumbnail;
+        show(thumbWrap);
+      } else {
+        hide(thumbWrap);
+      }
+      if (info.height) { badgesEl.appendChild(badge(info.height + 'p', true)); }
+      heights.slice(0, 5).forEach(function (h) { badgesEl.appendChild(badge(h + 'p')); });
+      if (info.is_live) { badgesEl.appendChild(badge('live')); }
+      qualityEl.replaceChildren(new Option('Best available', ''));
+      heights.forEach(function (h) {
+        qualityEl.appendChild(new Option(h + 'p', String(h)));
+      });
+      qualityEl.appendChild(new Option('Custom height…', 'custom'));
+      syncCustom();
+      setSourceState('ready', 'ok');
+    }
+    downloadBtn.disabled = false;
+  }
+
+  function syncCustom() {
+    customRow.classList.toggle('hidden', state.mode === 'audio' || qualityEl.value !== 'custom');
+  }
+
+  function checkHealth() {
+    if (location.protocol === 'file:') {
+      state.offline = true;
+      state.ffmpeg = false;
+      setPill(serverPill, 'offline', 'bad');
+      show(offlineBanner);
+      analyzeBtn.disabled = true;
+      downloadBtn.disabled = true;
+      refreshFiles.disabled = true;
+      return Promise.resolve();
+    }
+    return api('/api/health').then(function (health) {
+      state.ffmpeg = Boolean(health.ffmpeg);
+      setPill(serverPill, 'server online', 'ok');
+      setPill(versionPill, 'yt-dlp ' + health.version, 'ok');
+      if (!health.ffmpeg) {
+        show(ffmpegBanner);
+        var audioBtn = document.querySelector('.seg-btn[data-mode="audio"]');
+        if (audioBtn) { audioBtn.disabled = true; }
+      }
+      setMode(state.mode);
+    }).catch(function () {
+      state.offline = true;
+      setPill(serverPill, 'server offline', 'bad');
+      show(offlineBanner);
+      analyzeBtn.disabled = true;
+      downloadBtn.disabled = true;
+    });
+  }
+
+  function analyze(event) {
+    event.preventDefault();
+    if (state.offline) { return; }
+    var url = urlEl.value.trim();
+    if (!url) { showError('Paste a link first.'); return; }
+    if (!/^https?:\/\//i.test(url)) { showError('Enter a valid http(s) URL.'); return; }
+    clearError();
+    analyzeBtn.disabled = true;
+    var label = analyzeBtn.querySelector('span');
+    if (label) { label.textContent = 'Analyzing…'; }
+    setSourceState('reading link…');
+    api('/api/info', { method: 'POST', body: { url: url, playlist: playlistEl.checked } })
+      .then(function (info) { renderInfo(info); })
+      .catch(function (err) { showError(err.message); setSourceState('failed', 'bad'); })
+      .finally(function () {
+        analyzeBtn.disabled = false;
+        if (label) { label.textContent = 'Analyze'; }
+      });
+  }
+
+  function prepareJobView() {
+    hide(idleState);
+    show(jobView);
+    clearJobError();
+    hide(resultBox);
+    hide(openBtn);
+    cancelBtn.classList.remove('hidden');
+    cancelBtn.disabled = false;
+    bar.style.width = '0%';
+    barWrap.classList.remove('indeterminate');
+    jobPercent.textContent = '0%';
+    jobSpeed.textContent = '—';
+    jobEta.textContent = '—';
+    jobSize.textContent = '—';
+    jobStage.textContent = 'queued';
+    jobTitle.textContent = (state.info && state.info.title) || 'Preparing download…';
+    logEl.textContent = '';
+    setJobState('running');
+  }
+
+  function startDownload() {
+    if (state.offline) { return; }
+    var url = urlEl.value.trim();
+    if (!url) { showError('Paste a link first.'); return; }
+    if (!/^https?:\/\//i.test(url)) { showError('Enter a valid http(s) URL.'); return; }
+    var height = null;
+    if (state.mode === 'video') {
+      if (qualityEl.value === 'custom') {
+        height = Number(customHeight.value);
+        if (!Number.isInteger(height) || height < 144 || height > 4320) {
+          showError('Custom height must be a whole number between 144 and 4320.');
+          customHeight.focus();
+          return;
+        }
+      } else if (qualityEl.value) {
+        height = Number(qualityEl.value);
+      }
+    }
+    clearError();
+    downloadBtn.disabled = true;
+    var payload = {
+      url: url,
+      mode: state.mode,
+      height: height,
+      audio_format: audioFormatEl.value,
+      subtitles: state.mode === 'video' && subsEl.checked,
+      playlist: playlistEl.checked
+    };
+    api('/api/download', { method: 'POST', body: payload })
+      .then(function (res) {
+        state.jobId = res.id;
+        state.pollFails = 0;
+        prepareJobView();
+        pollJob();
+      })
+      .catch(function (err) {
+        showError(err.message);
+        downloadBtn.disabled = false;
+      });
+  }
+
+  function jobFile(job) {
+    if (Array.isArray(job.files)) {
+      for (var i = 0; i < job.files.length; i += 1) {
+        if (job.files[i].path === job.file) { return job.files[i]; }
+      }
+      if (job.files.length) { return job.files[0]; }
+    }
+    return null;
+  }
+
+  function renderJob(job) {
+    var pct = Math.max(0, Math.min(100, Number(job.percent) || 0));
+    bar.style.width = pct + '%';
+    barWrap.classList.toggle('indeterminate', job.status === 'running' && !job.total && pct === 0);
+    jobPercent.textContent = Math.round(pct) + '%';
+    jobSpeed.textContent = job.speed || '—';
+    jobEta.textContent = job.eta || '—';
+    jobSize.textContent = job.total ? bytes(job.downloaded) + ' / ' + bytes(job.total) : bytes(job.downloaded);
+    jobStage.textContent = job.stage || job.status;
+    if (job.filename) {
+      jobTitle.textContent = String(job.filename).split('/').pop();
+    } else if (state.info && state.info.title) {
+      jobTitle.textContent = state.info.title;
+    }
+    setJobState(job.status, job.status === 'done' ? 'ok' : (job.status === 'error' ? 'bad' : ''));
+
+    var lines = Array.isArray(job.log) ? job.log : [];
+    var stick = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+    logEl.textContent = lines.join('\n');
+    if (stick) { logEl.scrollTop = logEl.scrollHeight; }
+
+    if (job.status === 'running' || job.status === 'queued') {
+      cancelBtn.disabled = false;
+      return;
+    }
+
+    cancelBtn.classList.add('hidden');
+    if (job.status === 'done') {
+      var primary = jobFile(job);
+      state.lastFile = job.file || '';
+      filePath.textContent = job.file || '';
+      show(resultBox);
+      openBtn.href = primary ? primary.url : '#';
+      show(openBtn);
+      fileList.replaceChildren();
+      if (Array.isArray(job.files) && job.files.length > 1) {
+        job.files.forEach(function (file) {
+          var link = document.createElement('a');
+          link.href = file.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = file.name;
+          fileList.appendChild(link);
+        });
+      }
+      loadFiles();
+    } else if (job.status === 'error') {
+      showJobError(job.error || 'Download failed.');
+    }
+  }
+
+  function pollJob() {
+    if (!state.jobId) { return; }
+    if (state.timer) { window.clearTimeout(state.timer); state.timer = null; }
+    api('/api/jobs/' + encodeURIComponent(state.jobId)).then(function (job) {
+      state.pollFails = 0;
+      renderJob(job);
+      if (job.status === 'done' || job.status === 'error' || job.status === 'cancelled') {
+        downloadBtn.disabled = false;
+        return;
+      }
+      state.timer = window.setTimeout(pollJob, 650);
+    }).catch(function (err) {
+      state.pollFails += 1;
+      if (state.pollFails > 4) {
+        showJobError('Lost contact with the server: ' + err.message);
+        downloadBtn.disabled = false;
+        return;
+      }
+      state.timer = window.setTimeout(pollJob, 1200);
+    });
+  }
+
+  function cancelJob() {
+    if (!state.jobId) { return; }
+    cancelBtn.disabled = true;
+    api('/api/jobs/' + encodeURIComponent(state.jobId) + '/cancel', { method: 'POST', body: {} })
+      .catch(function (err) { showJobError(err.message); cancelBtn.disabled = false; });
+  }
+
+  function renderFiles(files) {
+    if (!files.length) {
+      var empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = 'Nothing downloaded yet.';
+      fileGrid.replaceChildren(empty);
+      return;
+    }
+    fileGrid.replaceChildren.apply(fileGrid, files.map(function (file) {
+      var link = document.createElement('a');
+      link.className = 'file-card';
+      link.href = file.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      var ext = (file.name.split('.').pop() || '?').toUpperCase();
+      var icon = document.createElement('span');
+      icon.className = 'file-icon' + (['MP3', 'M4A', 'OPUS', 'FLAC', 'WAV', 'OGG'].indexOf(ext) >= 0 ? ' audio' : '');
+      icon.textContent = ext.slice(0, 4);
+      var text = document.createElement('span');
+      text.className = 'file-text';
+      var name = document.createElement('span');
+      name.className = 'file-name';
+      name.textContent = file.name;
+      var meta = document.createElement('span');
+      meta.className = 'file-meta';
+      var when = new Date(file.mtime * 1000);
+      meta.textContent = bytes(file.size) + ' · ' + when.toLocaleDateString();
+      text.appendChild(name);
+      text.appendChild(meta);
+      link.appendChild(icon);
+      link.appendChild(text);
+      return link;
+    }));
+  }
+
+  function loadFiles() {
+    if (state.offline) { return; }
+    api('/api/files').then(function (data) { renderFiles(data.files || []); }).catch(function () {});
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) { resolve(); } else { reject(new Error('Copy failed')); }
+    });
+  }
+
+  analyzeForm.addEventListener('submit', analyze);
+  downloadBtn.addEventListener('click', startDownload);
+  cancelBtn.addEventListener('click', cancelJob);
+  refreshFiles.addEventListener('click', loadFiles);
+  copyPath.addEventListener('click', function () {
+    copyText(state.lastFile).then(function () {
+      copyPath.textContent = 'Copied';
+      window.setTimeout(function () { copyPath.textContent = 'Copy path'; }, 1300);
+    }).catch(function () {});
+  });
+  document.querySelectorAll('.seg-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setMode(btn.getAttribute('data-mode')); });
+  });
+  thumbEl.addEventListener('error', function () { hide(thumbWrap); });
+  urlEl.addEventListener('input', function () { if (!formError.classList.contains('hidden')) { clearError(); } });
+  qualityEl.addEventListener('change', syncCustom);
+
+  setMode('video');
+  checkHealth().then(function () { loadFiles(); });
+})();
+</script>
+</body>
+</html>
