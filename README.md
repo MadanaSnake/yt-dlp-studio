@@ -1,6 +1,6 @@
 # yt-dlp Studio
 
-A local browser front-end for [yt-dlp](https://github.com/yt-dlp/yt-dlp). The page is only the interface: `server.py` runs the official `yt-dlp_linux` binary, streams its progress, merges or extracts media with ffmpeg, and serves the finished files from `downloads/`.
+A local browser front-end and Ubuntu desktop app for [yt-dlp](https://github.com/yt-dlp/yt-dlp). The page is only the interface: `server.py` runs the official `yt-dlp_linux` binary, streams its progress, merges or extracts media with ffmpeg, and serves the finished files from `downloads/`.
 
 > **This is not a hosted service.** GitHub Pages cannot run `server.py` or yt-dlp. Clone the repository and run it on your own machine.
 
@@ -18,12 +18,31 @@ On first run, `start.sh` calls `setup.sh`, which downloads the official yt-dlp L
 
 Opening `index.html` directly with `file://` will not work — browsers cannot launch yt-dlp. The page detects that and shows the command to run instead.
 
+## Ubuntu desktop app
+
+On Ubuntu, install a native window and an app-grid entry:
+
+```bash
+./install-desktop.sh
+```
+
+Then open **yt-dlp Studio** from the app grid. The native window uses GTK/WebKit, starts the local server if needed, and reuses one already running on port 8765. If it started the server, closing the window stops it again; an active download asks for confirmation before being cancelled.
+
+The installer needs `python3-gi` and the WebKit2 GTK runtime (`gir1.2-webkit2-4.1` on current Ubuntu, `gir1.2-webkit2-4.0` on 22.04). It checks for them and prints the `apt` command if they are missing.
+
+To remove the app-grid entry and launcher:
+
+```bash
+./install-desktop.sh --uninstall
+```
+
 ## Requirements
 
 - Linux x86_64 for the downloaded standalone binary
 - Python 3.10 or newer
 - `curl` and `sha256sum` for the one-time setup
 - `ffmpeg` for merging separate video/audio streams, audio conversion, and subtitle embedding (optional for basic downloads)
+- For the Ubuntu desktop window: `python3-gi` and `gir1.2-webkit2-4.1` (or `gir1.2-webkit2-4.0` on Ubuntu 22.04)
 
 ## What it does
 
@@ -41,6 +60,9 @@ Opening `index.html` directly with `file://` will not work — browsers cannot l
 | --- | --- |
 | `index.html` | The Studio interface (HTML, CSS, JS in one file). |
 | `server.py` | Local HTTP server and yt-dlp job runner. Python standard library only. |
+| `app.py` | Optional native GTK/WebKit window for Ubuntu. |
+| `install-desktop.sh` | Installs or removes the Ubuntu app-grid entry. |
+| `assets/yt-dlp-studio.svg` | Desktop icon. |
 | `start.sh` | Launcher; downloads the binary through `setup.sh` if needed. |
 | `setup.sh` | Downloads and verifies the official yt-dlp binary. |
 | `yt-dlp_linux` | Generated locally by `setup.sh`; not committed. |
